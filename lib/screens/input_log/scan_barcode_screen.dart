@@ -9,12 +9,32 @@ class ScanBarcodeScreen extends StatefulWidget {
   State<ScanBarcodeScreen> createState() => _ScanBarcodeScreenState();
 }
 
-class _ScanBarcodeScreenState extends State<ScanBarcodeScreen> {
+class _ScanBarcodeScreenState extends State<ScanBarcodeScreen>
+    with SingleTickerProviderStateMixin {
   final MobileScannerController _scannerController = MobileScannerController();
   bool _isProcessing = false;
 
+  late final AnimationController _scanAnimController;
+  late final Animation<double> _scanLineAnim;
+
+  static const double _boxHeight = 160;
+
+  @override
+  void initState() {
+    super.initState();
+    _scanAnimController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1600),
+    )..repeat(reverse: true);
+
+    _scanLineAnim = Tween<double>(begin: 0, end: 1).animate(
+      CurvedAnimation(parent: _scanAnimController, curve: Curves.easeInOut),
+    );
+  }
+
   @override
   void dispose() {
+    _scanAnimController.dispose();
     _scannerController.dispose();
     super.dispose();
   }
@@ -27,7 +47,11 @@ class _ScanBarcodeScreenState extends State<ScanBarcodeScreen> {
 
     final kode = barcode.rawValue!;
     setState(() => _isProcessing = true);
-    await _scannerController.stop();
+
+    // Stop scanner dulu sebelum proses — cegah "already playing" error
+    try {
+      await _scannerController.stop();
+    } catch (_) {}
 
     try {
       final result = await ApiService.getAlatByBarcode(kode);
@@ -35,22 +59,27 @@ class _ScanBarcodeScreenState extends State<ScanBarcodeScreen> {
       if (!mounted) return;
 
       if (result != null) {
-        // Kembalikan data ke halaman sebelumnya
         Navigator.pop(context, result);
       } else {
         _showError('Alat dengan kode "$kode" tidak ditemukan.');
-        await _scannerController.start();
-        setState(() => _isProcessing = false);
+        try {
+          await _scannerController.start();
+        } catch (_) {}
+        if (mounted) setState(() => _isProcessing = false);
       }
     } catch (e) {
       if (!mounted) return;
       _showError('Gagal menghubungi server. Cek koneksi jaringan.');
-      await _scannerController.start();
-      setState(() => _isProcessing = false);
+      try {
+        await _scannerController.start();
+      } catch (_) {}
+      if (mounted) setState(() => _isProcessing = false);
     }
   }
 
   void _showError(String message) {
+    // Guard: jangan panggil ScaffoldMessenger jika widget sudah di-dispose
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -83,14 +112,64 @@ class _ScanBarcodeScreenState extends State<ScanBarcodeScreen> {
             onDetect: _onBarcodeDetected,
           ),
 
-          // Overlay frame scanner
+          // Overlay frame scanner + animasi garis scan
           Center(
-            child: Container(
+            child: SizedBox(
               width: 260,
-              height: 160,
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.greenAccent, width: 3),
-                borderRadius: BorderRadius.circular(12),
+              height: _boxHeight,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  // Border tipis kotak scan
+                  Container(
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: Colors.greenAccent.withOpacity(0.6),
+                        width: 1.5,
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+
+                  // Garis scan yang gerak naik-turun
+                  AnimatedBuilder(
+                    animation: _scanLineAnim,
+                    builder: (context, child) {
+                      final top = _scanLineAnim.value * (_boxHeight - 2);
+                      return Positioned(
+                        top: top,
+                        left: 8,
+                        right: 8,
+                        child: Container(
+                          height: 2.5,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(4),
+                            gradient: LinearGradient(
+                              colors: [
+                                Colors.greenAccent.withOpacity(0),
+                                Colors.greenAccent,
+                                Colors.greenAccent.withOpacity(0),
+                              ],
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.greenAccent.withOpacity(0.8),
+                                blurRadius: 8,
+                                spreadRadius: 1,
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+
+                  // Sudut-sudut siku (corner brackets)
+                  const _CornerBracket(alignment: Alignment.topLeft),
+                  const _CornerBracket(alignment: Alignment.topRight),
+                  const _CornerBracket(alignment: Alignment.bottomLeft),
+                  const _CornerBracket(alignment: Alignment.bottomRight),
+                ],
               ),
             ),
           ),
@@ -124,6 +203,52 @@ class _ScanBarcodeScreenState extends State<ScanBarcodeScreen> {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Sudut siku (corner bracket) di tiap pojok kotak scan,
+/// biar tampilannya lebih mirip aplikasi scanner profesional.
+class _CornerBracket extends StatelessWidget {
+  final Alignment alignment;
+  static const double _size = 24;
+  static const double _thickness = 3.5;
+
+  const _CornerBracket({required this.alignment});
+
+  @override
+  Widget build(BuildContext context) {
+    final isTop = alignment.y < 0;
+    final isLeft = alignment.x < 0;
+
+    return Align(
+      alignment: alignment,
+      child: Container(
+        width: _size,
+        height: _size,
+        decoration: BoxDecoration(
+          border: Border(
+            top: isTop
+                ? const BorderSide(color: Colors.greenAccent, width: _thickness)
+                : BorderSide.none,
+            bottom: !isTop
+                ? const BorderSide(color: Colors.greenAccent, width: _thickness)
+                : BorderSide.none,
+            left: isLeft
+                ? const BorderSide(color: Colors.greenAccent, width: _thickness)
+                : BorderSide.none,
+            right: !isLeft
+                ? const BorderSide(color: Colors.greenAccent, width: _thickness)
+                : BorderSide.none,
+          ),
+          borderRadius: BorderRadius.only(
+            topLeft: isTop && isLeft ? const Radius.circular(10) : Radius.zero,
+            topRight: isTop && !isLeft ? const Radius.circular(10) : Radius.zero,
+            bottomLeft: !isTop && isLeft ? const Radius.circular(10) : Radius.zero,
+            bottomRight: !isTop && !isLeft ? const Radius.circular(10) : Radius.zero,
+          ),
+        ),
       ),
     );
   }

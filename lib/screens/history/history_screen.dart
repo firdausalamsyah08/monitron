@@ -54,8 +54,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
         return;
       }
       context.read<AlatProvider>().fetchAlat();
-      // Auto-fetch all history (no specific alat)
-      context.read<HistoryProvider>().fetchRiwayatTerbaru();
+      // Fetch semua riwayat bulan ini untuk mode "Semua Alat"
+      context.read<HistoryProvider>().fetchSemuaRiwayat(
+        bulan: _selectedBulan,
+        tahun: _selectedTahun,
+      );
     });
   }
 
@@ -66,12 +69,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   void _fetchHistory() {
-    if (_selectedAlat == null) return;
-    context.read<HistoryProvider>().fetchHistory(
-          idAlat: _selectedAlat!.idAlat,
-          bulan: _selectedBulan,
-          tahun: _selectedTahun,
-        );
+    if (_selectedAlat != null) {
+      // Mode alat spesifik: fetch log alat itu untuk bulan & tahun terpilih
+      context.read<HistoryProvider>().fetchHistory(
+        idAlat: _selectedAlat!.idAlat,
+        bulan: _selectedBulan,
+        tahun: _selectedTahun,
+      );
+    } else {
+      // Mode semua alat: fetch semua log bulan & tahun terpilih
+      context.read<HistoryProvider>().fetchSemuaRiwayat(
+        bulan: _selectedBulan,
+        tahun: _selectedTahun,
+      );
+    }
   }
 
   Color _kondisiColor(String k) {
@@ -322,10 +333,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
           );
         }
 
-        // Gunakan riwayatTerbaru kalau belum pilih alat
+        // Gunakan semuaRiwayat kalau belum pilih alat (tanpa limit 3)
         final rawList = _selectedAlat != null
             ? provider.historyList
-            : provider.riwayatTerbaru
+            : provider.semuaRiwayat
                 .map((e) => {
                       'tanggal': e.tanggal.toIso8601String().split('T')[0],
                       'kondisi': e.statusLabel,
@@ -538,36 +549,40 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
 
           // Kanan: jam + badge
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                _formatJam(jam),
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: Color(0xFF94A3B8),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: badgeColor.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                      color: badgeColor.withOpacity(0.3), width: 1),
-                ),
-                child: Text(
-                  badgeLabel,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: badgeColor,
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 80),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  _formatJam(jam),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF94A3B8),
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 6),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: badgeColor.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                        color: badgeColor.withOpacity(0.3), width: 1),
+                  ),
+                  child: Text(
+                    badgeLabel,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: badgeColor,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
           ),
 
           // Chevron
@@ -638,6 +653,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       onTap: () {
                         setState(() => _selectedAlat = null);
                         Navigator.pop(ctx);
+                        // Fetch ulang untuk mode semua alat
+                        _fetchHistory();
                       },
                     ),
                     const Divider(height: 1),

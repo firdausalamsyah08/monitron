@@ -23,7 +23,8 @@ const _kSub       = Color(0xFF64748B);
 
 class InputLogScreen extends StatefulWidget {
   final VoidCallback? onBack;
-  const InputLogScreen({super.key, this.onBack});
+  final AlatModel? initialAlat;
+  const InputLogScreen({super.key, this.onBack, this.initialAlat});
 
   @override
   State<InputLogScreen> createState() => _InputLogScreenState();
@@ -78,6 +79,11 @@ class _InputLogScreenState extends State<InputLogScreen>
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<AlatProvider>().fetchAlat();
+
+      // Auto-fill jika ada initialAlat dari scan barcode
+      if (widget.initialAlat != null) {
+        _onAlatSelected(widget.initialAlat);
+      }
     });
   }
 
@@ -444,7 +450,7 @@ class _InputLogScreenState extends State<InputLogScreen>
   // ─── App Bar ────────────────────────────────────────────────────────────────
   Widget _buildAppBar() {
     return SliverAppBar(
-      expandedHeight: 140,
+      expandedHeight: 130,
       floating: false,
       pinned: true,
       backgroundColor: _kBlueDark,
@@ -464,43 +470,31 @@ class _InputLogScreenState extends State<InputLogScreen>
         ),
         onPressed: () => widget.onBack?.call(),
       ),
-      actions: [
-        Padding(
-          padding: const EdgeInsets.only(right: 16),
-          child: GestureDetector(
-            onTap: _bukaScanBarcode,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.white.withOpacity(0.25)),
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.qr_code_scanner_rounded,
-                      color: Colors.white, size: 18),
-                  SizedBox(width: 6),
-                  Text('Scan',
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600)),
-                ],
+      flexibleSpace: FlexibleSpaceBar(
+        titlePadding: const EdgeInsets.fromLTRB(64, 0, 20, 44),
+        title: const Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Input Log Harian',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+                height: 1.2,
               ),
             ),
-          ),
-        ),
-      ],
-      flexibleSpace: FlexibleSpaceBar(
-        titlePadding: const EdgeInsets.fromLTRB(64, 0, 16, 56),
-        title: const Text(
-          'Input Log Harian',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: Colors.white,
-          ),
+            Text(
+              'Catat performa perangkat hari ini',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w400,
+                color: Colors.white70,
+                height: 1.3,
+              ),
+            ),
+          ],
         ),
         background: Stack(
           fit: StackFit.expand,
@@ -533,18 +527,6 @@ class _InputLogScreenState extends State<InputLogScreen>
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: Colors.white.withOpacity(0.04),
-                ),
-              ),
-            ),
-            // Subtitle di bagian bawah
-            Positioned(
-              bottom: 22, left: 64,
-              child: Text(
-                'Catat performa perangkat hari ini',
-                style: TextStyle(
-                  color: Colors.white.withOpacity(0.65),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w400,
                 ),
               ),
             ),

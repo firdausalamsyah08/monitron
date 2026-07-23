@@ -7,10 +7,12 @@ class AlatProvider extends ChangeNotifier {
   bool _isLoading = false;
   String? _error;
   List<AlatModel> _semuaAlat = [];
+  DateTime? _lastUpdated;
 
   bool get isLoading => _isLoading;
   String? get error => _error;
   List<AlatModel> get semuaAlat => _semuaAlat;
+  DateTime? get lastUpdated => _lastUpdated;
 
   int get totalAlat => _semuaAlat.length;
 
@@ -73,6 +75,7 @@ class AlatProvider extends ChangeNotifier {
     }
 
     _isLoading = false;
+    _lastUpdated = DateTime.now();
     notifyListeners();
   }
 }

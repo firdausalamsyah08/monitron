@@ -1,8 +1,26 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../providers/kerusakan_provider.dart';
 import '../../models/kerusakan_model.dart';
+
+// ─── WARNA (konsisten dengan home_screen) ────────────────────────────────────
+const _kBlue      = Color(0xFF1A3BB3);
+const _kBlueDark  = Color(0xFF142D8A);
+const _kBlueMid   = Color(0xFF2251CC);
+const _kBlueLight = Color(0xFF3D6BDF);
+const _kGreen     = Color(0xFF22C55E);
+const _kGreenDark = Color(0xFF16A34A);
+const _kOrange    = Color(0xFFF59E0B);
+const _kRed       = Color(0xFFEF4444);
+const _kRedDark   = Color(0xFFDC2626);
+const _kBg        = Color(0xFFF0F3FA);
+const _kCard      = Colors.white;
+const _kText      = Color(0xFF1A1A2E);
+const _kSub       = Color(0xFF64748B);
 
 class KerusakanScreen extends StatefulWidget {
   const KerusakanScreen({super.key});
@@ -12,56 +30,41 @@ class KerusakanScreen extends StatefulWidget {
 }
 
 class _KerusakanScreenState extends State<KerusakanScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late TabController _tabController;
-
-  static const Color primaryColor = Color(0xFF1A3BB3);
-  static const Color dangerColor = Color(0xFFD32F2F);
-  static const Color warningColor = Color(0xFFF57C00);
-  static const Color successColor = Color(0xFF2E7D32);
-  static const Color bgColor = Color(0xFFF4F6FB);
+  late AnimationController _headerAnim;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(_onTabChanged);
+    _headerAnim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    )..forward();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadData());
+  }
+
+  void _onTabChanged() {
+    // Saat user membuka tab "Selesai" (index 1), tandai semua item
+    // yang sedang tampil sebagai sudah dilihat -> badge hijau hilang.
+    if (!mounted) return; // hindari akses context setelah widget di-dispose
+    if (!_tabController.indexIsChanging && _tabController.index == 1) {
+      context.read<KerusakanProvider>().markSelesaiAsSeen();
+    }
   }
 
   @override
   void dispose() {
+    _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
+    _headerAnim.dispose();
     super.dispose();
   }
 
   Future<void> _loadData() async {
     await context.read<KerusakanProvider>().fetchKerusakan();
-  }
-
-  Color _warnaBadge(String kategori) {
-    switch (kategori.toLowerCase()) {
-      case 'berat':
-        return dangerColor;
-      case 'sedang':
-        return warningColor;
-      case 'ringan':
-        return successColor;
-      default:
-        return Colors.grey;
-    }
-  }
-
-  IconData _ikonBadge(String kategori) {
-    switch (kategori.toLowerCase()) {
-      case 'berat':
-        return Icons.error_rounded;
-      case 'sedang':
-        return Icons.warning_rounded;
-      case 'ringan':
-        return Icons.info_rounded;
-      default:
-        return Icons.help_rounded;
-    }
   }
 
   String _formatTanggal(String raw) {
@@ -77,154 +80,51 @@ class _KerusakanScreenState extends State<KerusakanScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: bgColor,
-      body: NestedScrollView(
-        headerSliverBuilder: (context, _) => [
-          SliverAppBar(
-            expandedHeight: 120,
-            floating: false,
-            pinned: true,
-            backgroundColor: primaryColor,
-            foregroundColor: Colors.white,
-            elevation: 0,
-            iconTheme: const IconThemeData(color: Colors.white),
-            flexibleSpace: FlexibleSpaceBar(
-              titlePadding: const EdgeInsets.fromLTRB(56, 0, 16, 48),
-              title: const Column(
-                mainAxisAlignment: MainAxisAlignment.end,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Kerusakan',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      height: 1.1,
-                    ),
-                  ),
-                  Text(
-                    'Data laporan kerusakan alat',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Colors.white70,
-                      fontWeight: FontWeight.w400,
-                    ),
-                  ),
-                ],
-              ),
-              background: Stack(
-                children: [
-                  Container(
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFF1A3BB3), Color(0xFF2B4FC7)],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: -20,
-                    right: -10,
-                    child: Container(
-                      width: 110,
-                      height: 110,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withOpacity(0.06),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 30,
-                    right: 80,
-                    child: Container(
-                      width: 50,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withOpacity(0.05),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: -10,
-                    left: -20,
-                    child: Container(
-                      width: 80,
-                      height: 80,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withOpacity(0.05),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 0,
-                    right: 0,
-                    child: CustomPaint(
-                      size: const Size(160, 120),
-                      painter: _KerusakanAppBarPainter(),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            bottom: TabBar(
-              controller: _tabController,
-              indicatorColor: Colors.white,
-              indicatorWeight: 3,
-              labelColor: Colors.white,
-              unselectedLabelColor: Colors.white60,
-              labelStyle: const TextStyle(fontWeight: FontWeight.bold),
-              tabs: const [
-                Tab(text: 'Aktif'),
-                Tab(text: 'Selesai'),
-              ],
-            ),
-          ),
-        ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: _kBg,
         body: Consumer<KerusakanProvider>(
           builder: (context, provider, _) {
-            if (provider.isLoading) {
-              return const Center(
-                child: CircularProgressIndicator(color: primaryColor),
-              );
-            }
-            if (provider.errorMessage != null) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.wifi_off_rounded, color: Colors.grey, size: 56),
-                    const SizedBox(height: 12),
-                    Text(
-                      provider.errorMessage!,
-                      style: const TextStyle(color: Colors.grey),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton.icon(
-                      onPressed: _loadData,
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Coba Lagi'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryColor,
-                        foregroundColor: Colors.white,
-                      ),
-                    ),
-                  ],
+            return NestedScrollView(
+              headerSliverBuilder: (ctx, _) => [
+                SliverToBoxAdapter(
+                  child: _buildHeader(provider),
                 ),
-              );
-            }
-            return TabBarView(
-              controller: _tabController,
-              children: [
-                _buildList(provider.kerusakanAktif, isAktif: true),
-                _buildList(provider.kerusakanSelesai, isAktif: false),
               ],
+              body: provider.isLoading
+                  ? const _LoadingState()
+                  : provider.errorMessage != null
+                      ? _ErrorState(
+                          message: provider.errorMessage!,
+                          onRetry: _loadData,
+                        )
+                      : Column(
+                          children: [
+                            _buildTabBar(),
+                            Expanded(
+                              child: TabBarView(
+                                controller: _tabController,
+                                children: [
+                                  _KerusakanList(
+                                    items: provider.kerusakanAktif,
+                                    isAktif: true,
+                                    onRefresh: _loadData,
+                                    onSelesaikan: _showSelesaikanDialog,
+                                    formatTanggal: _formatTanggal,
+                                  ),
+                                  _KerusakanList(
+                                    items: provider.kerusakanSelesai,
+                                    isAktif: false,
+                                    onRefresh: _loadData,
+                                    onSelesaikan: _showSelesaikanDialog,
+                                    formatTanggal: _formatTanggal,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
             );
           },
         ),
@@ -232,353 +132,1248 @@ class _KerusakanScreenState extends State<KerusakanScreen>
     );
   }
 
-  // ─── LIST ────────────────────────────────────────────────────────────────
+  // ─── HEADER ──────────────────────────────────────────────────────────────
 
-  Widget _buildList(List<KerusakanModel> list, {required bool isAktif}) {
-    if (list.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              isAktif ? Icons.check_circle_outline_rounded : Icons.history_rounded,
-              color: Colors.grey.shade400,
-              size: 64,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              isAktif ? 'Tidak ada kerusakan aktif' : 'Belum ada kerusakan yang selesai',
-              style: TextStyle(color: Colors.grey.shade500, fontSize: 15),
-            ),
-          ],
-        ),
-      );
-    }
+  Widget _buildHeader(KerusakanProvider provider) {
+    final aktif   = provider.kerusakanAktif.length;
+    final selesai = provider.kerusakanSelesai.length;
+    final berat   = provider.kerusakanAktif
+        .where((k) => k.kategoriKerusakan.toLowerCase() == 'berat')
+        .length;
 
-    return RefreshIndicator(
-      onRefresh: _loadData,
-      color: primaryColor,
-      child: ListView.builder(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        itemCount: list.length,
-        itemBuilder: (context, i) => _buildCard(list[i], isAktif: isAktif),
-      ),
-    );
-  }
+    return AnimatedBuilder(
+      animation: _headerAnim,
+      builder: (_, __) {
+        final t = CurvedAnimation(
+          parent: _headerAnim,
+          curve: Curves.easeOut,
+        ).value;
 
-  // ─── CARD ────────────────────────────────────────────────────────────────
-
-  Widget _buildCard(KerusakanModel item, {required bool isAktif}) {
-    final badgeColor = _warnaBadge(item.kategoriKerusakan);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.06),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: badgeColor.withOpacity(0.08),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-            ),
-            child: Row(
-              children: [
-                Icon(_ikonBadge(item.kategoriKerusakan), color: badgeColor, size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    item.namaPeralatan,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: badgeColor,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    item.kategoriKerusakan,
-                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ],
+        return Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [_kBlueDark, _kBlue, _kBlueMid],
+              stops: [0.0, 0.55, 1.0],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _infoRow(Icons.construction_rounded, 'Bagian Rusak', item.bagianKerusakan),
-                const SizedBox(height: 8),
-                _infoRow(Icons.build_rounded, 'Tindakan', item.tindakan),
-                const SizedBox(height: 8),
-                _infoRow(Icons.schedule_rounded, 'Tanggal', _formatTanggal(item.tanggalKerusakan)),
-                const SizedBox(height: 8),
-                _infoRow(Icons.timer_off_rounded, 'Jam Terputus', '${item.jamTerputus} jam'),
-                const SizedBox(height: 8),
-                _infoRow(Icons.notes_rounded, 'Keterangan', item.keterangan ?? '-'),
-                if (item.tanggalSelesai != null) ...[
-                  const SizedBox(height: 8),
-                  _infoRow(
-                    Icons.check_circle_rounded,
-                    'Selesai',
-                    _formatTanggal(item.tanggalSelesai!),
-                    valueColor: successColor,
-                  ),
-                ],
-                if (isAktif) ...[
-                  const SizedBox(height: 14),
-                  const Divider(height: 1),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: () => _showSelesaikanDialog(item),
-                      icon: const Icon(Icons.task_alt_rounded, size: 18),
-                      label: const Text('Tandai Selesai'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryColor,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
+          child: Stack(
+            children: [
+              // Dekorasi lingkaran
+              Positioned(
+                top: -40, right: -40,
+                child: Opacity(
+                  opacity: 0.07,
+                  child: Container(
+                    width: 180, height: 180,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white,
                     ),
                   ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ─── INFO ROW ────────────────────────────────────────────────────────────
-
-  Widget _infoRow(IconData icon, String label, String value, {Color? valueColor}) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 16, color: primaryColor.withOpacity(0.6)),
-        const SizedBox(width: 8),
-        Expanded(
-          child: RichText(
-            text: TextSpan(
-              style: const TextStyle(fontSize: 13, color: Color(0xFF444466)),
-              children: [
-                TextSpan(
-                  text: '$label: ',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                TextSpan(
-                  text: value,
-                  style: TextStyle(color: valueColor ?? const Color(0xFF444466)),
+              ),
+              Positioned(
+                top: 40, right: 80,
+                child: Opacity(
+                  opacity: 0.05,
+                  child: Container(
+                    width: 70, height: 70,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+              ),
+              Positioned(
+                bottom: 20, left: -20,
+                child: Opacity(
+                  opacity: 0.06,
+                  child: Container(
+                    width: 110, height: 110,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
 
-  // ─── SELESAIKAN ──────────────────────────────────────────────────────────
+              SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Judul
+                      Opacity(
+                        opacity: t,
+                        child: Transform.translate(
+                          offset: Offset(0, -10 * (1 - t)),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 40, height: 40,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.15),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: Colors.white.withOpacity(0.25),
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.report_problem_rounded,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Kerusakan',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.3,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Laporan kerusakan alat',
+                                    style: TextStyle(
+                                      color: Colors.white.withOpacity(0.70),
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const Spacer(),
+                              // Tombol refresh
+                              GestureDetector(
+                                onTap: () {
+                                  HapticFeedback.lightImpact();
+                                  _loadData();
+                                },
+                                child: Container(
+                                  width: 40, height: 40,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withOpacity(0.15),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: Colors.white.withOpacity(0.25),
+                                    ),
+                                  ),
+                                  child: const Icon(
+                                    Icons.refresh_rounded,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
 
-  void _showSelesaikanDialog(KerusakanModel item) {
-    final keteranganCtrl = TextEditingController();
-    final tindakanCtrl = TextEditingController();
-    DateTime tanggalDipilih = DateTime.now();
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setStateDialog) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Row(
-            children: [
-              Icon(Icons.task_alt_rounded, color: Color(0xFF2E7D32)),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Selesaikan Kerusakan',
-                  style: TextStyle(fontSize: 16),
+                      // Stat chips row
+                      Opacity(
+                        opacity: t,
+                        child: Transform.translate(
+                          offset: Offset(0, 16 * (1 - t)),
+                          child: Row(
+                            children: [
+                              _HeaderStatChip(
+                                icon: Icons.warning_amber_rounded,
+                                label: 'Aktif',
+                                value: '$aktif',
+                                color: aktif > 0 ? _kOrange : _kGreen,
+                              ),
+                              const SizedBox(width: 8),
+                              _HeaderStatChip(
+                                icon: Icons.error_rounded,
+                                label: 'Berat',
+                                value: '$berat',
+                                color: berat > 0 ? _kRed : Colors.white.withOpacity(0.3),
+                              ),
+                              const SizedBox(width: 8),
+                              _HeaderStatChip(
+                                icon: Icons.check_circle_rounded,
+                                label: 'Selesai',
+                                value: '$selesai',
+                                color: _kGreen,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
           ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.namaPeralatan,
-                  style: const TextStyle(fontWeight: FontWeight.bold, color: primaryColor),
+        );
+      },
+    );
+  }
+
+  // ─── TAB BAR ─────────────────────────────────────────────────────────────
+
+  Widget _buildTabBar() {
+    return Consumer<KerusakanProvider>(
+      builder: (_, provider, __) {
+        final aktifCount   = provider.kerusakanAktif.length;
+        final selesaiBaru  = provider.selesaiBaruCount;
+
+        return Container(
+          color: _kCard,
+          child: TabBar(
+            controller: _tabController,
+            indicatorColor: _kBlueMid,
+            indicatorWeight: 3,
+            labelColor: _kBlueMid,
+            unselectedLabelColor: _kSub,
+            labelStyle: const TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+            ),
+            unselectedLabelStyle: const TextStyle(
+              fontWeight: FontWeight.w500,
+              fontSize: 13,
+            ),
+            tabs: [
+              Tab(
+                height: 46,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text('Aktif'),
+                    if (aktifCount > 0) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: _kRed,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '$aktifCount',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-                const SizedBox(height: 16),
-                const Text('Tanggal Selesai', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                const SizedBox(height: 6),
-                InkWell(
-                  onTap: () async {
-                    final picked = await showDateTimePicker(ctx, tanggalDipilih);
-                    if (picked != null) setStateDialog(() => tanggalDipilih = picked);
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey.shade300),
-                      borderRadius: BorderRadius.circular(8),
+              ),
+              Tab(
+                height: 46,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text('Selesai'),
+                    if (selesaiBaru > 0) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: _kGreen,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '$selesaiBaru',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // ─── DIALOG SELESAIKAN ───────────────────────────────────────────────────
+
+  void _showSelesaikanDialog(KerusakanModel item) {
+    final keteranganCtrl = TextEditingController();
+    final tindakanCtrl   = TextEditingController();
+    DateTime tanggalDipilih = DateTime.now();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setStateSheet) => Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(ctx).viewInsets.bottom,
+          ),
+          child: Container(
+            decoration: const BoxDecoration(
+              color: _kCard,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Handle bar
+                    Center(
+                      child: Container(
+                        margin: const EdgeInsets.only(top: 12, bottom: 20),
+                        width: 40, height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
                     ),
-                    child: Row(
+
+                    // Judul sheet
+                    Row(
                       children: [
-                        const Icon(Icons.calendar_today_rounded, size: 16, color: primaryColor),
-                        const SizedBox(width: 8),
-                        Text(
-                          DateFormat('dd MMM yyyy, HH:mm').format(tanggalDipilih),
-                          style: const TextStyle(fontSize: 13),
+                        Container(
+                          width: 44, height: 44,
+                          decoration: BoxDecoration(
+                            color: _kGreen.withOpacity(0.12),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Icon(
+                            Icons.task_alt_rounded,
+                            color: _kGreen,
+                            size: 24,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Selesaikan Kerusakan',
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                  color: _kText,
+                                ),
+                              ),
+                              Text(
+                                item.namaPeralatan,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: _kSub,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
-                  ),
+                    const SizedBox(height: 24),
+
+                    // ── Tanggal selesai ──
+                    _SheetLabel(
+                      icon: Icons.calendar_today_rounded,
+                      label: 'Tanggal Selesai',
+                    ),
+                    const SizedBox(height: 8),
+                    GestureDetector(
+                      onTap: () async {
+                        final picked = await _showDateTimePicker(
+                            ctx, tanggalDipilih);
+                        if (picked != null) {
+                          setStateSheet(() => tanggalDipilih = picked);
+                        }
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 13),
+                        decoration: BoxDecoration(
+                          color: _kBg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: _kBlueMid.withOpacity(0.25),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.event_rounded,
+                              color: _kBlueMid,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              DateFormat('dd MMM yyyy, HH:mm', 'id_ID')
+                                  .format(tanggalDipilih),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: _kText,
+                              ),
+                            ),
+                            const Spacer(),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: _kSub,
+                              size: 18,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+
+                    // ── Tindakan ──
+                    _SheetLabel(
+                      icon: Icons.build_circle_rounded,
+                      label: 'Tindakan Perbaikan',
+                    ),
+                    const SizedBox(height: 8),
+                    _SheetTextField(
+                      controller: tindakanCtrl,
+                      hint: 'Contoh: Penggantian komponen belt conveyor',
+                      maxLines: 2,
+                    ),
+                    const SizedBox(height: 18),
+
+                    // ── Keterangan ──
+                    _SheetLabel(
+                      icon: Icons.notes_rounded,
+                      label: 'Keterangan',
+                    ),
+                    const SizedBox(height: 8),
+                    _SheetTextField(
+                      controller: keteranganCtrl,
+                      hint: 'Contoh: Belt berhasil diganti, alat berfungsi normal kembali',
+                      maxLines: 3,
+                    ),
+                    const SizedBox(height: 28),
+
+                    // ── Tombol ──
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              side: BorderSide(
+                                  color: Colors.grey.shade300),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14)),
+                            ),
+                            child: const Text(
+                              'Batal',
+                              style: TextStyle(
+                                color: _kSub,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 2,
+                          child: ElevatedButton.icon(
+                            onPressed: () async {
+                              if (tindakanCtrl.text.trim().isEmpty ||
+                                  keteranganCtrl.text.trim().isEmpty) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: const Text(
+                                        'Tindakan & keterangan wajib diisi'),
+                                    backgroundColor: _kRed,
+                                    behavior: SnackBarBehavior.floating,
+                                    margin: const EdgeInsets.fromLTRB(
+                                        16, 0, 16, 80),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                );
+                                return;
+                              }
+
+                              final sukses = await context
+                                  .read<KerusakanProvider>()
+                                  .selesaikanKerusakan(
+                                    idLaporan: item.idLaporan,
+                                    tanggalSelesai: DateFormat(
+                                            'yyyy-MM-dd HH:mm:ss')
+                                        .format(tanggalDipilih),
+                                    tindakan: tindakanCtrl.text.trim(),
+                                    keterangan: keteranganCtrl.text.trim(),
+                                  );
+
+                              if (!mounted) return;
+                              Navigator.pop(ctx);
+
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    sukses
+                                        ? '✓ Kerusakan berhasil diselesaikan'
+                                        : 'Gagal menyimpan data',
+                                  ),
+                                  backgroundColor:
+                                      sukses ? _kGreenDark : _kRedDark,
+                                  behavior: SnackBarBehavior.floating,
+                                  margin: const EdgeInsets.fromLTRB(
+                                      16, 0, 16, 80),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.task_alt_rounded, size: 18),
+                            label: const Text('Tandai Selesai'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _kGreenDark,
+                              foregroundColor: Colors.white,
+                              padding:
+                                  const EdgeInsets.symmetric(vertical: 14),
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14)),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 14),
-                const Text('Tindakan', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: tindakanCtrl,
-                  maxLines: 2,
-                  decoration: InputDecoration(
-                    hintText: 'Contoh: Penggantian belt conveyor',
-                    hintStyle: TextStyle(fontSize: 12, color: Colors.grey.shade400),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    contentPadding: const EdgeInsets.all(10),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const Text('Keterangan', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: keteranganCtrl,
-                  maxLines: 3,
-                  decoration: InputDecoration(
-                    hintText: 'Contoh: Belt berhasil diganti, alat normal kembali',
-                    hintStyle: TextStyle(fontSize: 12, color: Colors.grey.shade400),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    contentPadding: const EdgeInsets.all(10),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Batal', style: TextStyle(color: Colors.grey)),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                if (tindakanCtrl.text.trim().isEmpty || keteranganCtrl.text.trim().isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Tindakan dan keterangan wajib diisi')),
-                  );
-                  return;
-                }
-
-                final sukses = await context.read<KerusakanProvider>().selesaikanKerusakan(
-                  idLaporan: item.idLaporan,
-                  tanggalSelesai: DateFormat('yyyy-MM-dd HH:mm:ss').format(tanggalDipilih),
-                  tindakan: tindakanCtrl.text.trim(),
-                  keterangan: keteranganCtrl.text.trim(),
-                );
-
-                if (!mounted) return;
-
-                Navigator.pop(ctx);
-
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(sukses
-                        ? 'Kerusakan berhasil diselesaikan'
-                        : 'Gagal menyimpan data'),
-                    backgroundColor: sukses ? successColor : Colors.red,
-                  ),
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: successColor,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-              child: const Text('Simpan'),
-            ),
-          ],
         ),
       ),
     );
   }
 
-  // ─── DATE TIME PICKER ────────────────────────────────────────────────────
-
-  Future<DateTime?> showDateTimePicker(BuildContext ctx, DateTime initial) async {
+  Future<DateTime?> _showDateTimePicker(
+      BuildContext ctx, DateTime initial) async {
     final date = await showDatePicker(
       context: ctx,
       initialDate: initial,
       firstDate: DateTime(2024),
       lastDate: DateTime.now().add(const Duration(days: 1)),
+      builder: (_, child) => Theme(
+        data: Theme.of(ctx).copyWith(
+          colorScheme: const ColorScheme.light(primary: _kBlueMid),
+        ),
+        child: child!,
+      ),
     );
     if (date == null) return null;
-
     final time = await showTimePicker(
       context: ctx,
       initialTime: TimeOfDay.fromDateTime(initial),
+      builder: (_, child) => Theme(
+        data: Theme.of(ctx).copyWith(
+          colorScheme: const ColorScheme.light(primary: _kBlueMid),
+        ),
+        child: child!,
+      ),
     );
     if (time == null) return null;
-
-    return DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    return DateTime(
+        date.year, date.month, date.day, time.hour, time.minute);
   }
-} // ← TUTUP _KerusakanScreenState
+}
 
-// ─── PAINTER ─────────────────────────────────────────────────────────────────
+// ─── HEADER STAT CHIP ────────────────────────────────────────────────────────
 
-class _KerusakanAppBarPainter extends CustomPainter {
+class _HeaderStatChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color color;
+
+  const _HeaderStatChip({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
   @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white.withOpacity(0.06)
-      ..strokeWidth = 1.2
-      ..style = PaintingStyle.stroke;
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white.withOpacity(0.18)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: color, size: 15),
+          const SizedBox(width: 6),
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              color: Colors.white.withOpacity(0.75),
+              fontSize: 11,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
-    for (int i = 0; i < 6; i++) {
-      final offset = i * 22.0;
-      canvas.drawLine(
-        Offset(size.width - offset, 0),
-        Offset(size.width, offset),
-        paint,
-      );
+// ─── LIST VIEW ───────────────────────────────────────────────────────────────
+
+class _KerusakanList extends StatelessWidget {
+  final List<KerusakanModel> items;
+  final bool isAktif;
+  final Future<void> Function() onRefresh;
+  final void Function(KerusakanModel) onSelesaikan;
+  final String Function(String) formatTanggal;
+
+  const _KerusakanList({
+    required this.items,
+    required this.isAktif,
+    required this.onRefresh,
+    required this.onSelesaikan,
+    required this.formatTanggal,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) {
+      return _EmptyState(isAktif: isAktif);
     }
 
-    final paint2 = Paint()
-      ..color = Colors.white.withOpacity(0.04)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(
-        Offset(size.width * 0.7, size.height * 0.3), 30, paint2);
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      color: _kBlueMid,
+      child: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        itemCount: items.length,
+        itemBuilder: (ctx, i) => _KerusakanCard(
+          item: items[i],
+          index: i,
+          isAktif: isAktif,
+          onSelesaikan: onSelesaikan,
+          formatTanggal: formatTanggal,
+        ),
+      ),
+    );
+  }
+}
+
+// ─── CARD ────────────────────────────────────────────────────────────────────
+
+class _KerusakanCard extends StatelessWidget {
+  final KerusakanModel item;
+  final int index;
+  final bool isAktif;
+  final void Function(KerusakanModel) onSelesaikan;
+  final String Function(String) formatTanggal;
+
+  const _KerusakanCard({
+    required this.item,
+    required this.index,
+    required this.isAktif,
+    required this.onSelesaikan,
+    required this.formatTanggal,
+  });
+
+  _KategoriConfig get _kategoriCfg {
+    switch (item.kategoriKerusakan.toLowerCase()) {
+      case 'berat':
+        return const _KategoriConfig(
+          color: _kRed,
+          bgColor: Color(0xFFFEF2F2),
+          icon: Icons.error_rounded,
+          label: 'BERAT',
+        );
+      case 'sedang':
+        return const _KategoriConfig(
+          color: _kOrange,
+          bgColor: Color(0xFFFFFBEB),
+          icon: Icons.warning_rounded,
+          label: 'SEDANG',
+        );
+      case 'ringan':
+        return const _KategoriConfig(
+          color: _kGreen,
+          bgColor: Color(0xFFF0FDF4),
+          icon: Icons.info_rounded,
+          label: 'RINGAN',
+        );
+      default:
+        return const _KategoriConfig(
+          color: _kSub,
+          bgColor: Color(0xFFF1F5F9),
+          icon: Icons.help_rounded,
+          label: 'LAINNYA',
+        );
+    }
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  Widget build(BuildContext context) {
+    final cfg = _kategoriCfg;
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 350 + (index * 60).clamp(0, 400)),
+      curve: Curves.easeOut,
+      builder: (_, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, 20 * (1 - t)),
+          child: child,
+        ),
+      ),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        decoration: BoxDecoration(
+          color: _kCard,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: cfg.color.withOpacity(isAktif ? 0.10 : 0.05),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // ── Accent bar kiri + header ──
+              IntrinsicHeight(
+                child: Row(
+                  children: [
+                    Container(
+                      width: 5,
+                      color: cfg.color,
+                    ),
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                        color: cfg.bgColor,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Icon kategori
+                            Container(
+                              width: 42, height: 42,
+                              decoration: BoxDecoration(
+                                color: cfg.color.withOpacity(0.15),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(cfg.icon, color: cfg.color, size: 22),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item.namaPeralatan,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 14,
+                                      color: _kText,
+                                    ),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    children: [
+                                      // Badge kategori
+                                      _Badge(
+                                        label: cfg.label,
+                                        color: cfg.color,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      // Badge status
+                                      _Badge(
+                                        label: isAktif ? 'AKTIF' : 'SELESAI',
+                                        color: isAktif ? _kOrange : _kGreen,
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // ── Detail info ──
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                child: Column(
+                  children: [
+                    _InfoTile(
+                      icon: Icons.construction_rounded,
+                      label: 'Bagian Rusak',
+                      value: item.bagianKerusakan,
+                      iconColor: _kRed,
+                    ),
+                    _InfoTile(
+                      icon: Icons.build_rounded,
+                      label: 'Tindakan',
+                      value: item.tindakan,
+                      iconColor: _kBlueMid,
+                    ),
+                    _InfoTile(
+                      icon: Icons.notes_rounded,
+                      label: 'Keterangan',
+                      value: item.keterangan ?? '-',
+                      iconColor: _kSub,
+                    ),
+                    _InfoTile(
+                      icon: Icons.timer_off_rounded,
+                      label: 'Jam Terputus',
+                      value: '${item.jamTerputus} jam',
+                      iconColor: _kOrange,
+                      valueColor: _kOrange,
+                    ),
+                    _InfoTile(
+                      icon: Icons.schedule_rounded,
+                      label: 'Tgl. Laporan',
+                      value: formatTanggal(item.tanggalKerusakan),
+                      iconColor: _kSub,
+                    ),
+                    if (item.tanggalSelesai != null)
+                      _InfoTile(
+                        icon: Icons.check_circle_rounded,
+                        label: 'Tgl. Selesai',
+                        value: formatTanggal(item.tanggalSelesai!),
+                        iconColor: _kGreen,
+                        valueColor: _kGreenDark,
+                      ),
+                  ],
+                ),
+              ),
+
+              // ── Tombol selesaikan (hanya untuk aktif) ──
+              if (isAktif) ...[
+                const SizedBox(height: 14),
+                Divider(height: 1, color: Colors.grey.shade100),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        HapticFeedback.mediumImpact();
+                        onSelesaikan(item);
+                      },
+                      icon: const Icon(Icons.task_alt_rounded, size: 18),
+                      label: const Text(
+                        'Tandai Selesai',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _kGreenDark,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ] else
+                const SizedBox(height: 16),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── BADGE ───────────────────────────────────────────────────────────────────
+
+class _Badge extends StatelessWidget {
+  final String label;
+  final Color color;
+
+  const _Badge({required this.label, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withOpacity(0.25)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 9,
+          fontWeight: FontWeight.w800,
+          color: color,
+          letterSpacing: 0.5,
+        ),
+      ),
+    );
+  }
+}
+
+// ─── INFO TILE ───────────────────────────────────────────────────────────────
+
+class _InfoTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color iconColor;
+  final Color? valueColor;
+
+  const _InfoTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.iconColor,
+    this.valueColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 30, height: 30,
+            decoration: BoxDecoration(
+              color: iconColor.withOpacity(0.08),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 15, color: iconColor),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: _kSub,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: valueColor ?? _kText,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── SHEET HELPER WIDGETS ────────────────────────────────────────────────────
+
+class _SheetLabel extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const _SheetLabel({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 15, color: _kBlueMid),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: _kText,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SheetTextField extends StatelessWidget {
+  final TextEditingController controller;
+  final String hint;
+  final int maxLines;
+
+  const _SheetTextField({
+    required this.controller,
+    required this.hint,
+    this.maxLines = 1,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      maxLines: maxLines,
+      style: const TextStyle(fontSize: 13, color: _kText),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: TextStyle(fontSize: 12, color: Colors.grey.shade400),
+        filled: true,
+        fillColor: _kBg,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: _kBlueMid.withOpacity(0.2)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey.shade200),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: _kBlueMid, width: 1.5),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── STATE WIDGETS ────────────────────────────────────────────────────────────
+
+class _EmptyState extends StatelessWidget {
+  final bool isAktif;
+  const _EmptyState({required this.isAktif});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 90, height: 90,
+              decoration: BoxDecoration(
+                color: (isAktif ? _kGreen : _kBlueMid).withOpacity(0.08),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                isAktif
+                    ? Icons.check_circle_outline_rounded
+                    : Icons.history_toggle_off_rounded,
+                size: 44,
+                color: isAktif ? _kGreen : _kBlueMid,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              isAktif
+                  ? 'Tidak Ada Kerusakan Aktif'
+                  : 'Belum Ada Yang Selesai',
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: _kText,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              isAktif
+                  ? 'Semua alat dalam kondisi baik 👍'
+                  : 'Riwayat kerusakan yang selesai\nakan muncul di sini',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                color: Colors.blueGrey.shade400,
+                height: 1.5,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LoadingState extends StatelessWidget {
+  const _LoadingState();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      itemCount: 4,
+      itemBuilder: (_, i) => _SkeletonCard(index: i),
+    );
+  }
+}
+
+class _SkeletonCard extends StatefulWidget {
+  final int index;
+  const _SkeletonCard({required this.index});
+
+  @override
+  State<_SkeletonCard> createState() => _SkeletonCardState();
+}
+
+class _SkeletonCardState extends State<_SkeletonCard>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _c;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, __) => Container(
+        height: 160,
+        margin: const EdgeInsets.only(bottom: 14),
+        decoration: BoxDecoration(
+          color: Colors.blueGrey.withOpacity(0.08 + 0.06 * _c.value),
+          borderRadius: BorderRadius.circular(20),
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorState extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+
+  const _ErrorState({required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 80, height: 80,
+              decoration: BoxDecoration(
+                color: _kRed.withOpacity(0.08),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.wifi_off_rounded,
+                  size: 38, color: _kRed),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 14, color: _kText),
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Coba Lagi'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _kBlueMid,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 24, vertical: 12),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─── HELPER ──────────────────────────────────────────────────────────────────
+
+class _KategoriConfig {
+  final Color color;
+  final Color bgColor;
+  final IconData icon;
+  final String label;
+
+  const _KategoriConfig({
+    required this.color,
+    required this.bgColor,
+    required this.icon,
+    required this.label,
+  });
 }
